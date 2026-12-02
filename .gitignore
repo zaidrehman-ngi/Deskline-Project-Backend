@@ -1,3 +1,14 @@
 node_modules
 dist
+coverage
+*.tsbuildinfo
+*.log
+
 .env
+
+src/generated/prisma
+
+.agents
+.claude
+.windsurf
+skills-lock.json
