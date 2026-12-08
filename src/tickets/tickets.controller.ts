@@ -10,6 +10,9 @@ import {
   Patch,
   Post,
 } from '@nestjs/common';
+import type { AuthUser } from '../auth/auth-user';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
 import { CreateTicketDto } from './dto/create-ticket.dto';
 import { UpdateTicketDto } from './dto/update-ticket.dto';
 import { TicketsService } from './tickets.service';
@@ -19,31 +22,39 @@ export class TicketsController {
   constructor(private readonly ticketsService: TicketsService) {}
 
   @Post()
-  create(@Body() createTicketDto: CreateTicketDto) {
-    return this.ticketsService.create(createTicketDto);
+  create(@Body() dto: CreateTicketDto, @CurrentUser() user: AuthUser) {
+    return this.ticketsService.create(dto, user);
   }
 
   @Get()
-  findAll() {
-    return this.ticketsService.findAll();
+  findAll(@CurrentUser() user: AuthUser) {
+    return this.ticketsService.findAll(user);
   }
 
   @Get(':id')
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.ticketsService.findOne(id);
+  findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.ticketsService.findOne(id, user);
   }
 
   @Patch(':id')
   update(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() updateTicketDto: UpdateTicketDto,
+    @Body() dto: UpdateTicketDto,
+    @CurrentUser() user: AuthUser,
   ) {
-    return this.ticketsService.update(id, updateTicketDto);
+    return this.ticketsService.update(id, dto, user);
   }
 
+  @Roles('ADMIN')
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  remove(@Param('id', ParseUUIDPipe) id: string) {
-    return this.ticketsService.remove(id);
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.ticketsService.remove(id, user);
   }
 }
