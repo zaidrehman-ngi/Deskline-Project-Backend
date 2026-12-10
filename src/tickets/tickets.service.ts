@@ -81,15 +81,14 @@ export class TicketsService {
   }
 
   async update(id: string, dto: UpdateTicketDto, user: AuthUser) {
-    await this.findOne(id, user);
+    const ticket = await this.findOne(id, user);
     if (user.role === 'REQUESTER') {
       this.checkRequesterUpdate(dto);
+    } else if (dto.assigneeId !== undefined) {
+      this.checkAssignee(dto.assigneeId, ticket.assigneeId, user);
     }
     if (dto.categoryId) {
       await this.ensureCategoryExists(dto.categoryId);
-    }
-    if (dto.assigneeId) {
-      await this.ensureAssignable(dto.assigneeId);
     }
     return this.prisma.ticket.update({
       where: { id },
@@ -125,10 +124,17 @@ export class TicketsService {
     }
   }
 
-  private async ensureAssignable(id: string) {
-    const user = await this.prisma.user.findUnique({ where: { id } });
-    if (!user || user.role === 'REQUESTER') {
-      throw new BadRequestException('Assignee must be an agent or admin');
+  private checkAssignee(
+    assigneeId: string | null,
+    currentAssigneeId: string | null,
+    user: AuthUser,
+  ) {
+    if (assigneeId === user.id) {
+      return;
     }
+    if (assigneeId === null && currentAssigneeId === user.id) {
+      return;
+    }
+    throw new ForbiddenException('You can only assign tickets to yourself');
   }
 }

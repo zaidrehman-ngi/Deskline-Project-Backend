@@ -24,11 +24,23 @@
       "value": ""
     },
     {
+      "key": "requesterToken",
+      "value": ""
+    },
+    {
       "key": "categoryId",
       "value": ""
     },
     {
+      "key": "newCategoryId",
+      "value": ""
+    },
+    {
       "key": "ticketId",
+      "value": ""
+    },
+    {
+      "key": "newUserId",
       "value": ""
     }
   ],
@@ -75,10 +87,17 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "pm.test('Status is 200', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
                   "const data = pm.response.json();",
-                  "if (data.accessToken) {",
-                  "  pm.collectionVariables.set('bearerToken', data.accessToken);",
-                  "}"
+                  "pm.test('Returns an access token', () => {",
+                  "  pm.expect(data).to.have.property('accessToken');",
+                  "});",
+                  "pm.test('Does not return the password', () => {",
+                  "  pm.expect(data.user).to.not.have.property('password');",
+                  "});",
+                  "pm.collectionVariables.set('bearerToken', data.accessToken);"
                 ]
               }
             }
@@ -109,14 +128,35 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"New User\",\n  \"email\": \"new.user@deskline.test\",\n  \"password\": \"Password123!\"\n}",
+              "raw": "{\n  \"name\": \"New User\",\n  \"email\": \"new.user.{{$timestamp}}@deskline.test\",\n  \"password\": \"Password123!\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test('New user is a requester', () => {",
+                  "  pm.expect(data.role).to.eql('REQUESTER');",
+                  "});",
+                  "pm.test('Does not return the password', () => {",
+                  "  pm.expect(data).to.not.have.property('password');",
+                  "});",
+                  "pm.collectionVariables.set('newUserId', data.id);"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -140,7 +180,216 @@
             "auth": {
               "type": "noauth"
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Database is up', () => {",
+                  "  pm.expect(pm.response.json().database).to.eql('up');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Categories",
+      "item": [
+        {
+          "name": "List categories",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test('Returns a list', () => {",
+                  "  pm.expect(data).to.be.an('array');",
+                  "});",
+                  "pm.collectionVariables.set('categoryId', data[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create category",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Mobile Devices {{$timestamp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "pm.collectionVariables.set('newCategoryId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get category",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/categories/{{newCategoryId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories",
+                "{{newCategoryId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns the new category', () => {",
+                  "  pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('newCategoryId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update category",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/categories/{{newCategoryId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories",
+                "{{newCategoryId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Phones and Tablets {{$timestamp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Name is updated', () => {",
+                  "  pm.expect(pm.response.json().name).to.include('Phones and Tablets');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete category",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/categories/{{newCategoryId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories",
+                "{{newCategoryId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204', () => {",
+                  "  pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -217,7 +466,121 @@
                 }
               ]
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('Returns a page of tickets', () => {",
+                  "  pm.expect(body.data).to.be.an('array');",
+                  "  pm.expect(body.data.length).to.be.at.most(body.meta.limit);",
+                  "});",
+                  "pm.test('Returns pagination info', () => {",
+                  "  pm.expect(body.meta).to.have.property('total');",
+                  "  pm.expect(body.meta).to.have.property('totalPages');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter open tickets",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/tickets?",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tickets"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "OPEN",
+                  "disabled": false,
+                  "description": "One of: OPEN, IN_PROGRESS, RESOLVED, CLOSED"
+                },
+                {
+                  "key": "priority",
+                  "value": "LOW",
+                  "disabled": true,
+                  "description": "One of: LOW, MEDIUM, HIGH"
+                },
+                {
+                  "key": "categoryId",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "assigneeId",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "sortBy",
+                  "value": "createdAt",
+                  "disabled": true,
+                  "description": "One of: createdAt, updatedAt, priority, status, title"
+                },
+                {
+                  "key": "order",
+                  "value": "asc",
+                  "disabled": true,
+                  "description": "One of: asc, desc"
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "limit",
+                  "value": "5",
+                  "disabled": false,
+                  "description": ""
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('Only open tickets are returned', () => {",
+                  "  body.data.forEach((ticket) => pm.expect(ticket.status).to.eql('OPEN'));",
+                  "});",
+                  "pm.test('Page size is respected', () => {",
+                  "  pm.expect(body.data.length).to.be.at.most(5);",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Create ticket",
@@ -254,10 +617,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "pm.test('Status is 201', () => {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
                   "const data = pm.response.json();",
-                  "if (data.id) {",
-                  "  pm.collectionVariables.set('ticketId', data.id);",
-                  "}"
+                  "pm.test('New ticket is open', () => {",
+                  "  pm.expect(data.status).to.eql('OPEN');",
+                  "});",
+                  "pm.collectionVariables.set('ticketId', data.id);"
                 ]
               }
             }
@@ -269,22 +636,32 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/tickets/:id",
+              "raw": "{{baseUrl}}/tickets/{{ticketId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "tickets",
-                ":id"
-              ],
-              "variable": [
-                {
-                  "key": "id",
-                  "value": "{{ticketId}}"
-                }
+                "{{ticketId}}"
               ]
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns the new ticket', () => {",
+                  "  pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('ticketId'));",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Update ticket",
@@ -297,19 +674,13 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/tickets/:id",
+              "raw": "{{baseUrl}}/tickets/{{ticketId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "tickets",
-                ":id"
-              ],
-              "variable": [
-                {
-                  "key": "id",
-                  "value": "{{ticketId}}"
-                }
+                "{{ticketId}}"
               ]
             },
             "body": {
@@ -321,59 +692,25 @@
                 }
               }
             }
-          }
-        },
-        {
-          "name": "Delete ticket",
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/tickets/:id",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "tickets",
-                ":id"
-              ],
-              "variable": [
-                {
-                  "key": "id",
-                  "value": "{{ticketId}}"
-                }
-              ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "pm.test('Status and priority are updated', () => {",
+                  "  pm.expect(data.status).to.eql('IN_PROGRESS');",
+                  "  pm.expect(data.priority).to.eql('HIGH');",
+                  "});"
+                ]
+              }
             }
-          }
-        }
-      ]
-    },
-    {
-      "name": "Comments",
-      "item": [
-        {
-          "name": "List comments",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/tickets/:ticketId/comments",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "tickets",
-                ":ticketId",
-                "comments"
-              ],
-              "variable": [
-                {
-                  "key": "ticketId",
-                  "value": "{{ticketId}}"
-                }
-              ]
-            }
-          }
+          ]
         },
         {
           "name": "Add comment",
@@ -386,20 +723,14 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/tickets/:ticketId/comments",
+              "raw": "{{baseUrl}}/tickets/{{ticketId}}/comments",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "tickets",
-                ":ticketId",
+                "{{ticketId}}",
                 "comments"
-              ],
-              "variable": [
-                {
-                  "key": "ticketId",
-                  "value": "{{ticketId}}"
-                }
               ]
             },
             "body": {
@@ -411,25 +742,38 @@
                 }
               }
             }
-          }
-        }
-      ]
-    },
-    {
-      "name": "Categories",
-      "item": [
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test('Comment has an author', () => {",
+                  "  pm.expect(pm.response.json().author).to.have.property('name');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
         {
-          "name": "List categories",
+          "name": "List comments",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/categories",
+              "raw": "{{baseUrl}}/tickets/{{ticketId}}/comments",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "categories"
+                "tickets",
+                "{{ticketId}}",
+                "comments"
               ]
             }
           },
@@ -439,127 +783,46 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const data = pm.response.json();",
-                  "if (Array.isArray(data) && data.length) {",
-                  "  pm.collectionVariables.set('categoryId', data[0].id);",
-                  "}"
+                  "pm.test('Status is 200', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns the comment', () => {",
+                  "  pm.expect(pm.response.json().length).to.be.above(0);",
+                  "});"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Create category",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/categories",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categories"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Mobile Devices\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Get category",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/categories/:id",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categories",
-                ":id"
-              ],
-              "variable": [
-                {
-                  "key": "id",
-                  "value": ""
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "Update category",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/categories/:id",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "categories",
-                ":id"
-              ],
-              "variable": [
-                {
-                  "key": "id",
-                  "value": ""
-                }
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Phones and Tablets\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Delete category",
+          "name": "Delete ticket",
           "request": {
             "method": "DELETE",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/categories/:id",
+              "raw": "{{baseUrl}}/tickets/{{ticketId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "categories",
-                ":id"
-              ],
-              "variable": [
-                {
-                  "key": "id",
-                  "value": ""
-                }
+                "tickets",
+                "{{ticketId}}"
               ]
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204', () => {",
+                  "  pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -580,7 +843,23 @@
                 "users"
               ]
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('No password in any user', () => {",
+                  "  pm.response.json().forEach((user) => pm.expect(user).to.not.have.property('password'));",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Update user role",
@@ -593,20 +872,14 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/users/:id/role",
+              "raw": "{{baseUrl}}/users/{{newUserId}}/role",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "users",
-                ":id",
+                "{{newUserId}}",
                 "role"
-              ],
-              "variable": [
-                {
-                  "key": "id",
-                  "value": ""
-                }
               ]
             },
             "body": {
@@ -618,7 +891,299 @@
                 }
               }
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Role is updated', () => {",
+                  "  pm.expect(pm.response.json().role).to.eql('AGENT');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Access checks",
+      "item": [
+        {
+          "name": "Login as requester",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"usman@deskline.test\",\n  \"password\": \"Password123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.collectionVariables.set('requesterToken', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List users as requester",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{requesterToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Requester cannot list users (403)', () => {",
+                  "  pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete ticket as requester",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/tickets/{{ticketId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tickets",
+                "{{ticketId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{requesterToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Requester cannot delete tickets (403)', () => {",
+                  "  pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List tickets without token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/tickets?",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tickets"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "OPEN",
+                  "disabled": true,
+                  "description": "One of: OPEN, IN_PROGRESS, RESOLVED, CLOSED"
+                },
+                {
+                  "key": "priority",
+                  "value": "LOW",
+                  "disabled": true,
+                  "description": "One of: LOW, MEDIUM, HIGH"
+                },
+                {
+                  "key": "categoryId",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "assigneeId",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "sortBy",
+                  "value": "createdAt",
+                  "disabled": true,
+                  "description": "One of: createdAt, updatedAt, priority, status, title"
+                },
+                {
+                  "key": "order",
+                  "value": "asc",
+                  "disabled": true,
+                  "description": "One of: asc, desc"
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true,
+                  "description": ""
+                },
+                {
+                  "key": "limit",
+                  "value": "1",
+                  "disabled": true,
+                  "description": ""
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('No token is refused (401)', () => {",
+                  "  pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create ticket with bad input",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tickets"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Missing title\",\n  \"categoryId\": \"not-a-uuid\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{requesterToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Bad input is refused (400)', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Explains what is wrong', () => {",
+                  "  pm.expect(pm.response.json().message).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     }
