@@ -72,6 +72,12 @@ model Ticket {
   assignee  User?     @relation("TicketAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
   comments  Comment[]
 
+  @@index([requesterId])
+  @@index([assigneeId])
+  @@index([categoryId])
+  @@index([status])
+  @@index([priority])
+  @@index([createdAt])
   @@map("tickets")
 }
 
@@ -85,5 +91,6 @@ model Comment {
   ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
   author User   @relation(fields: [authorId], references: [id], onDelete: Restrict)
 
+  @@index([ticketId])
   @@map("comments")
 }

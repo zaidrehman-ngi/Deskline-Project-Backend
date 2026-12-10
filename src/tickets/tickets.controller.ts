@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth-user';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -16,6 +17,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { CreateTicketDto } from './dto/create-ticket.dto';
 import { UpdateTicketDto } from './dto/update-ticket.dto';
 import { TicketsService } from './tickets.service';
+import { ListTicketsQueryDto } from './dto/list-tickets-query.dto';
 
 @Controller('tickets')
 export class TicketsController {
@@ -27,8 +29,8 @@ export class TicketsController {
   }
 
   @Get()
-  findAll(@CurrentUser() user: AuthUser) {
-    return this.ticketsService.findAll(user);
+  findAll(@Query() query: ListTicketsQueryDto, @CurrentUser() user: AuthUser) {
+    return this.ticketsService.findAll(query, user);
   }
 
   @Get(':id')
