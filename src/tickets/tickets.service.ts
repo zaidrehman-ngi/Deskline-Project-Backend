@@ -9,6 +9,7 @@ import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateTicketDto } from './dto/create-ticket.dto';
 import { UpdateTicketDto } from './dto/update-ticket.dto';
+import { ListTicketsQueryDto } from './dto/list-tickets-query.dto';
 
 const ticketInclude = {
   category: { select: { id: true, name: true } },
@@ -28,14 +29,44 @@ export class TicketsService {
     });
   }
 
-  findAll(user: AuthUser) {
-    const where: Prisma.TicketWhereInput =
-      user.role === 'REQUESTER' ? { requesterId: user.id } : {};
-    return this.prisma.ticket.findMany({
-      where,
-      orderBy: { createdAt: 'desc' },
-      include: ticketInclude,
-    });
+  async findAll(query: ListTicketsQueryDto, user: AuthUser) {
+    const { status, priority, categoryId, assigneeId, search } = query;
+    const sortBy = query.sortBy ?? 'createdAt';
+    const order = query.order ?? 'desc';
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 10;
+
+    const where: Prisma.TicketWhereInput = {
+      status,
+      priority,
+      categoryId,
+      assigneeId,
+    };
+    if (user.role === 'REQUESTER') {
+      where.requesterId = user.id;
+    }
+    if (search) {
+      where.OR = [
+        { title: { contains: search, mode: 'insensitive' } },
+        { description: { contains: search, mode: 'insensitive' } },
+      ];
+    }
+
+    const [data, total] = await this.prisma.$transaction([
+      this.prisma.ticket.findMany({
+        where,
+        orderBy: [{ [sortBy]: order }, { id: 'asc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+        include: ticketInclude,
+      }),
+      this.prisma.ticket.count({ where }),
+    ]);
+
+    return {
+      data,
+      meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
+    };
   }
 
   async findOne(id: string, user: AuthUser) {
@@ -50,15 +81,14 @@ export class TicketsService {
   }
 
   async update(id: string, dto: UpdateTicketDto, user: AuthUser) {
-    await this.findOne(id, user);
+    const ticket = await this.findOne(id, user);
     if (user.role === 'REQUESTER') {
       this.checkRequesterUpdate(dto);
+    } else if (dto.assigneeId !== undefined) {
+      this.checkAssignee(dto.assigneeId, ticket.assigneeId, user);
     }
     if (dto.categoryId) {
       await this.ensureCategoryExists(dto.categoryId);
-    }
-    if (dto.assigneeId) {
-      await this.ensureAssignable(dto.assigneeId);
     }
     return this.prisma.ticket.update({
       where: { id },
@@ -94,10 +124,17 @@ export class TicketsService {
     }
   }
 
-  private async ensureAssignable(id: string) {
-    const user = await this.prisma.user.findUnique({ where: { id } });
-    if (!user || user.role === 'REQUESTER') {
-      throw new BadRequestException('Assignee must be an agent or admin');
+  private checkAssignee(
+    assigneeId: string | null,
+    currentAssigneeId: string | null,
+    user: AuthUser,
+  ) {
+    if (assigneeId === user.id) {
+      return;
     }
+    if (assigneeId === null && currentAssigneeId === user.id) {
+      return;
+    }
+    throw new ForbiddenException('You can only assign tickets to yourself');
   }
 }
