@@ -23,6 +23,12 @@ export class UsersController {
     return this.usersService.findAll();
   }
 
+  @Roles('AGENT', 'ADMIN')
+  @Get('agents')
+  findAgents() {
+    return this.usersService.findAgents();
+  }
+
   @Patch(':id/role')
   updateRole(
     @Param('id', ParseUUIDPipe) id: string,

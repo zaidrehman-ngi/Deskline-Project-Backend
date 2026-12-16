@@ -862,6 +862,41 @@
           ]
         },
         {
+          "name": "List agents",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/agents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "agents"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns only id and name', () => {",
+                  "  const agents = pm.response.json();",
+                  "  pm.expect(agents).to.be.an('array').that.is.not.empty;",
+                  "  agents.forEach((agent) => pm.expect(agent).to.have.all.keys('id', 'name'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Update user role",
           "request": {
             "method": "PATCH",
@@ -994,6 +1029,46 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Requester cannot list users (403)', () => {",
+                  "  pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List agents as requester",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/agents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "agents"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{requesterToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Requester cannot list agents (403)', () => {",
                   "  pm.response.to.have.status(403);",
                   "});"
                 ]
