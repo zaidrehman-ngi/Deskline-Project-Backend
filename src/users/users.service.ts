@@ -36,6 +36,14 @@ export class UsersService {
     });
   }
 
+  findAgents() {
+    return this.prisma.user.findMany({
+      where: { role: { in: ['AGENT', 'ADMIN'] } },
+      orderBy: { name: 'asc' },
+      select: { id: true, name: true },
+    });
+  }
+
   async updateRole(id: string, role: Role) {
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) {
