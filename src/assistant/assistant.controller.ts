@@ -1,5 +1,7 @@
 import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import type { AuthUser } from '../auth/auth-user';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { AssistantService } from './assistant.service';
 import { AskQuestionDto } from './dto/ask-question.dto';
 
@@ -11,7 +13,7 @@ export class AssistantController {
 
   @Post('ask')
   @HttpCode(HttpStatus.OK)
-  ask(@Body() dto: AskQuestionDto) {
-    return this.assistantService.ask(dto.question);
+  ask(@Body() dto: AskQuestionDto, @CurrentUser() user: AuthUser) {
+    return this.assistantService.ask(dto.question, user);
   }
 }
