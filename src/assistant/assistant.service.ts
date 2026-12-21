@@ -1,5 +1,6 @@
 import {
   BadGatewayException,
+  GatewayTimeoutException,
   HttpException,
   HttpStatus,
   Injectable,
@@ -7,6 +8,8 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiError, GoogleGenAI } from '@google/genai';
+
+const TIMEOUT_MS = 15_000;
 
 @Injectable()
 export class AssistantService {
@@ -17,6 +20,7 @@ export class AssistantService {
   constructor(config: ConfigService) {
     this.ai = new GoogleGenAI({
       apiKey: config.getOrThrow<string>('GEMINI_API_KEY'),
+      httpOptions: { timeout: TIMEOUT_MS },
     });
     this.model = config.getOrThrow<string>('GEMINI_MODEL');
   }
@@ -43,6 +47,12 @@ export class AssistantService {
   }
 
   private toHttpError(error: unknown) {
+    if (error instanceof Error && error.name === 'AbortError') {
+      this.logger.error(`Model call timed out after ${TIMEOUT_MS} ms`);
+      return new GatewayTimeoutException(
+        'The assistant took too long to answer, please try again',
+      );
+    }
     if (error instanceof ApiError) {
       this.logger.error(
         `Model call failed with ${error.status}: ${error.message}`,
