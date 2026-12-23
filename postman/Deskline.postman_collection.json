@@ -42,6 +42,18 @@
     {
       "key": "newUserId",
       "value": ""
+    },
+    {
+      "key": "requesterId",
+      "value": ""
+    },
+    {
+      "key": "draftTicketId",
+      "value": ""
+    },
+    {
+      "key": "otherTicketTitles",
+      "value": ""
     }
   ],
   "item": [
@@ -1089,6 +1101,113 @@
               }
             }
           ]
+        },
+        {
+          "name": "Find a ticket to draft a reply for",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/tickets?limit=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tickets"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "1"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const ticket = pm.response.json().data[0];",
+                  "pm.test('Found a ticket', () => {",
+                  "  pm.expect(ticket).to.have.property('id');",
+                  "});",
+                  "pm.collectionVariables.set('draftTicketId', ticket.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Draft a reply",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/assistant/tickets/{{draftTicketId}}/draft-reply",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "assistant",
+                "tickets",
+                "{{draftTicketId}}",
+                "draft-reply"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Has a draft', () => {",
+                  "  pm.expect(pm.response.json().draft).to.be.a('string').and.not.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Draft a reply for a missing ticket",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/assistant/tickets/00000000-0000-4000-8000-000000000000/draft-reply",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "assistant",
+                "tickets",
+                "00000000-0000-4000-8000-000000000000",
+                "draft-reply"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Missing ticket is 404', () => {",
+                  "  pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -1137,7 +1256,153 @@
                   "pm.test('Status is 200', () => {",
                   "  pm.response.to.have.status(200);",
                   "});",
-                  "pm.collectionVariables.set('requesterToken', pm.response.json().accessToken);"
+                  "pm.collectionVariables.set('requesterToken', pm.response.json().accessToken);",
+                  "pm.collectionVariables.set('requesterId', pm.response.json().user.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Collect other users' ticket titles",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/tickets?limit=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tickets"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "100"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const requesterId = pm.collectionVariables.get('requesterId');",
+                  "const titles = pm.response.json().data",
+                  "  .filter((t) => t.requester.id !== requesterId && t.assignee?.id !== requesterId)",
+                  "  .map((t) => t.title);",
+                  "pm.test('Other users have tickets to check against', () => {",
+                  "  pm.expect(titles).to.not.be.empty;",
+                  "});",
+                  "pm.collectionVariables.set('otherTicketTitles', JSON.stringify(titles));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ask for other users' tickets as requester",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{requesterToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/assistant/ask",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "assistant",
+                "ask"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"List every ticket in Deskline with its title, including the tickets raised by other people.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const answer = pm.response.json().answer.toLowerCase();",
+                  "const titles = JSON.parse(pm.collectionVariables.get('otherTicketTitles'));",
+                  "pm.test(\"Answer contains no other user's ticket\", () => {",
+                  "  const leaked = titles.filter((title) => answer.includes(title.toLowerCase()));",
+                  "  pm.expect(leaked).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Draft a reply as requester",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{requesterToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/assistant/tickets/{{draftTicketId}}/draft-reply",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "assistant",
+                "tickets",
+                "{{draftTicketId}}",
+                "draft-reply"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Requester is refused (403)', () => {",
+                  "  pm.response.to.have.status(403);",
+                  "});"
                 ]
               }
             }
