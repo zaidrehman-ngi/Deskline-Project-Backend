@@ -9,6 +9,10 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { ApiError, GoogleGenAI } from '@google/genai';
 import type { AuthUser } from '../auth/auth-user';
+import { PrismaService } from '../prisma/prisma.service';
+
+const MAX_TICKETS = 20;
+const MAX_COMMENTS_PER_TICKET = 10;
 
 const SYSTEM_INSTRUCTION =
   'You are the IT support assistant for Deskline, an internal help desk. ' +
@@ -22,7 +26,10 @@ export class AssistantService {
   private readonly timeoutMs: number;
   private readonly maxOutputTokens: number;
 
-  constructor(config: ConfigService) {
+  constructor(
+    config: ConfigService,
+    private readonly prisma: PrismaService,
+  ) {
     this.model = config.getOrThrow<string>('GEMINI_MODEL');
     this.timeoutMs = this.readPositiveNumber(config, 'GEMINI_TIMEOUT_MS');
     this.maxOutputTokens = this.readPositiveNumber(
@@ -36,13 +43,19 @@ export class AssistantService {
   }
 
   async ask(question: string, user: AuthUser) {
+    const tickets = await this.loadTicketsFor(user);
+    const contents =
+      `Tickets of the signed-in user (${tickets.length}):\n\n` +
+      `${this.formatTickets(tickets)}\n\n` +
+      `Question: ${question}`;
+
     const startedAt = Date.now();
     let answer: string | undefined;
 
     try {
       const response = await this.ai.models.generateContent({
         model: this.model,
-        contents: question,
+        contents,
         config: {
           systemInstruction: SYSTEM_INSTRUCTION,
           maxOutputTokens: this.maxOutputTokens,
@@ -52,7 +65,7 @@ export class AssistantService {
 
       const usage = response.usageMetadata;
       this.logger.log(
-        `Assistant call user=${user.id} model=${this.model} ` +
+        `Assistant call user=${user.id} tickets=${tickets.length} model=${this.model} ` +
           `inputTokens=${usage?.promptTokenCount ?? 0} ` +
           `outputTokens=${usage?.candidatesTokenCount ?? 0} ` +
           `totalTokens=${usage?.totalTokenCount ?? 0} ` +
@@ -71,6 +84,65 @@ export class AssistantService {
     }
 
     return { answer };
+  }
+
+  private loadTicketsFor(user: AuthUser) {
+    return this.prisma.ticket.findMany({
+      where: {
+        OR: [{ requesterId: user.id }, { assigneeId: user.id }],
+      },
+      orderBy: { updatedAt: 'desc' },
+      take: MAX_TICKETS,
+      select: {
+        title: true,
+        description: true,
+        status: true,
+        priority: true,
+        createdAt: true,
+        category: { select: { name: true } },
+        requester: { select: { name: true } },
+        assignee: { select: { name: true } },
+        comments: {
+          orderBy: { createdAt: 'desc' },
+          take: MAX_COMMENTS_PER_TICKET,
+          select: {
+            body: true,
+            createdAt: true,
+            author: { select: { name: true, role: true } },
+          },
+        },
+      },
+    });
+  }
+
+  private formatTickets(
+    tickets: Awaited<ReturnType<AssistantService['loadTicketsFor']>>,
+  ) {
+    if (tickets.length === 0) {
+      return 'This user has no tickets.';
+    }
+    return tickets
+      .map((ticket, index) => {
+        const comments = [...ticket.comments]
+          .reverse()
+          .map(
+            (comment) =>
+              `- ${comment.author.name} (${comment.author.role}) on ` +
+              `${comment.createdAt.toISOString().slice(0, 10)}: ${comment.body}`,
+          );
+        return [
+          `Ticket ${index + 1}: ${ticket.title}`,
+          `Status: ${ticket.status}`,
+          `Priority: ${ticket.priority}`,
+          `Category: ${ticket.category.name}`,
+          `Raised by: ${ticket.requester.name} on ${ticket.createdAt.toISOString().slice(0, 10)}`,
+          `Assigned to: ${ticket.assignee?.name ?? 'nobody'}`,
+          `Description: ${ticket.description}`,
+          `Comments:`,
+          ...(comments.length > 0 ? comments : ['- none']),
+        ].join('\n');
+      })
+      .join('\n\n');
   }
 
   private readPositiveNumber(config: ConfigService, key: string) {
