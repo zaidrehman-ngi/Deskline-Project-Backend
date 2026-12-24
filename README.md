@@ -1,132 +1,136 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Deskline API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+The backend for Deskline, an internal IT support desk. People raise tickets, agents work on them, and an AI assistant answers questions about a user's own tickets.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+Built with NestJS 12, Prisma 7 and PostgreSQL. The frontend is a separate repository: [Deskline-Project-Frontend](https://github.com/zaidrehman-ngi/Deskline-Project-Frontend).
 
-## Description
+## What you need
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+- Node.js 20.19 or newer (22 or 24 recommended)
+- PostgreSQL 14 or newer, running locally or hosted
+- A Gemini API key for the assistant, from [Google AI Studio](https://aistudio.google.com/apikey). The free tier is enough. Everything except the assistant works without a valid key, but the server needs the variable to be set to start.
 
-## Project setup
+## Run it locally
 
-```bash
-$ npm install
+1. Install the packages:
+
+   ```bash
+   npm install
+   ```
+
+2. Create an empty database, for example `deskline`:
+
+   ```bash
+   createdb deskline
+   ```
+
+3. Copy the example environment file and fill it in (see [Environment variables](#environment-variables)):
+
+   ```bash
+   cp .env.example .env
+   ```
+
+4. Create the tables and generate the Prisma client:
+
+   ```bash
+   npx prisma migrate deploy
+   npx prisma generate
+   ```
+
+5. Fill the database with sample data:
+
+   ```bash
+   npx prisma db seed
+   ```
+
+   The seed deletes everything in the database first, then adds 7 users, 5 categories, 22 tickets and their comments. Run it again at any time to reset the data.
+
+6. Start the server:
+
+   ```bash
+   npm run start:dev
+   ```
+
+   The API runs on http://localhost:4000. Check http://localhost:4000/health. It answers with `"status": "ok"` and `"database": "up"` when the database is connected.
+
+## Sample users
+
+Every seeded user has the password `Password123!`.
+
+| Email | Role |
+|---|---|
+| sara@deskline.test | Admin |
+| bilal@deskline.test | Agent |
+| hina@deskline.test | Agent |
+| usman@deskline.test | Requester |
+| ayesha@deskline.test | Requester |
+| fahad@deskline.test | Requester |
+| maria@deskline.test | Requester |
+
+## Environment variables
+
+| Name | Example | What it is |
+|---|---|---|
+| `PORT` | `4000` | Port the API listens on |
+| `DATABASE_URL` | `postgresql://USER:PASSWORD@localhost:5432/deskline?schema=public` | PostgreSQL connection string |
+| `JWT_SECRET` | a long random string | Secret used to sign login tokens. Use a different one in production |
+| `JWT_EXPIRES_IN` | `1d` | How long a login token lasts |
+| `GEMINI_API_KEY` | | Gemini API key. Lives only here, never in the frontend |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model used by the assistant |
+| `GEMINI_TIMEOUT_MS` | `15000` | How long to wait for the model before answering 504 |
+| `GEMINI_MAX_OUTPUT_TOKENS` | `400` | Upper limit on the length of each answer, to cap cost |
+
+`.env` is ignored by git. Never commit it.
+
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run start:dev` | Start with reload on file changes |
+| `npm run build` then `npm run start:prod` | Build to `dist/` and run the built app |
+| `npm test` | Run the unit tests |
+| `npm run lint` | Check the code with oxlint |
+| `npm run format` | Format the code with Prettier |
+
+## API documentation
+
+- **Swagger:** http://localhost:4000/api lists every endpoint. Use **Authorize** with a token from `POST /auth/login`.
+- **Postman:** import `postman/Deskline.postman_collection.json`. Run "Auth / Login" first, which saves the admin token for the other requests. Each request has tests, so running the whole collection checks the API end to end, including the access checks for each role. The collection changes data (it creates and deletes a ticket and a category, and registers a new user), so run it against seeded data, not real data.
+
+## Roles
+
+| Role | Can do |
+|---|---|
+| Requester | Raise tickets, see and comment on their own tickets, close their own ticket |
+| Agent | Everything a requester can, plus see all tickets, assign tickets to themselves, change status and priority, comment on any ticket |
+| Admin | Everything an agent can, plus manage categories and users |
+
+Every route needs a login token except `/auth/login`, `/auth/register` and `/health`. Roles are checked on the server. A requester who asks for someone else's ticket gets 404, so the API does not reveal that the ticket exists.
+
+## The assistant
+
+- `POST /assistant/ask` answers a question using the signed-in user's own tickets. It loads the tickets they raised or are assigned to, using the user id from the token, never from the request, and passes them to the model with the question. Another user's ticket is never sent to the model.
+- `POST /assistant/tickets/:id/draft-reply` drafts a reply to a ticket for agents and admins. It does not post anything.
+- Failed calls answer 502, slow calls 504, and rate-limited calls 429. Each call logs the user, the token usage and how long it took.
+
+## Project structure
+
+```
+prisma/
+  schema.prisma      tables: users, categories, tickets, comments
+  migrations/        database migrations
+  seed.ts            sample data
+src/
+  auth/              register, login, JWT guard, roles guard, decorators
+  users/             user list and roles (admin)
+  categories/        categories (admin can change)
+  tickets/           tickets with filters, search, sort and pages
+  comments/          comments on a ticket
+  assistant/         AI assistant and draft replies
+  health/            health check
+  prisma/            Prisma service used by the modules
+  config/            Swagger setup
+postman/             Postman collection
 ```
 
-## Compile and run the project
-
-```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
-```
-
-## Run tests
-
-```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
-```
-
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Observability
-
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
-
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
-
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
-
-To add it to this project, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
-
-```bash
-$ npx @nestjs/observe link
-```
-
-It installs `@nestjs/observe`, wires it into `AppModule` and `main.ts`, and writes the app key and secret into `.env`, which every `nest start` script (`start`, `start:dev`, `start:debug`) then loads. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
-
-Or do it by hand:
-
-```bash
-$ npm install @nestjs/observe
-```
-
-Then follow the [setup guide](https://docs.nestjs.com/observability/sdk) - it takes a single import and an app key.
-
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+Unit tests sit next to the code they test, as `*.spec.ts`.
