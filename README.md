@@ -27,7 +27,7 @@ Built with NestJS 12, Prisma 7 and PostgreSQL. The frontend is a separate reposi
 3. Copy the example environment file and fill it in (see [Environment variables](#environment-variables)):
 
    ```bash
-   cp .env.example .env
+   cp .env.local.example .env.local
    ```
 
 4. Create the tables and generate the Prisma client:
@@ -43,7 +43,7 @@ Built with NestJS 12, Prisma 7 and PostgreSQL. The frontend is a separate reposi
    npx prisma db seed
    ```
 
-   The seed deletes everything in the database first, then adds 7 users, 5 categories, 22 tickets and their comments. Run it again at any time to reset the data.
+   The seed deletes everything in the database first, then adds 7 users, 5 categories, 20 tickets and their comments. Run it again at any time to reset the data.
 
 6. Start the server:
 
@@ -80,7 +80,14 @@ Every seeded user has the password `Password123!`.
 | `GEMINI_TIMEOUT_MS` | `15000` | How long to wait for the model before answering 504 |
 | `GEMINI_MAX_OUTPUT_TOKENS` | `400` | Upper limit on the length of each answer, to cap cost |
 
-`.env` is ignored by git. Never commit it.
+There are two environment files, and git ignores both:
+
+| File | Used for | Example to copy |
+|---|---|---|
+| `.env.local` | Running the API on your machine. The app, Prisma and the seed read it | `.env.local.example` |
+| `.env.production` | Running migrations or the seed against the production database from your machine | `.env.production.example` |
+
+On the hosting service the variables are set in its dashboard, not in a file. Variables set there take priority over any file. `PORT` is not in the production file because the host sets it.
 
 ## Scripts
 
@@ -88,6 +95,8 @@ Every seeded user has the password `Password123!`.
 |---|---|
 | `npm run start:dev` | Start with reload on file changes |
 | `npm run build` then `npm run start:prod` | Build to `dist/` and run the built app |
+| `npm run db:migrate:prod` | Apply migrations to the production database, using `.env.production` |
+| `npm run db:seed:prod` | Reset the production database to the sample data, using `.env.production`. Deletes everything first |
 | `npm test` | Run the unit tests |
 | `npm run lint` | Check the code with oxlint |
 | `npm run format` | Format the code with Prettier |
