@@ -4,6 +4,17 @@ The backend for Deskline, an internal IT support desk. People raise tickets, age
 
 Built with NestJS 12, Prisma 7 and PostgreSQL. The frontend is a separate repository: [Deskline-Project-Frontend](https://github.com/zaidrehman-ngi/Deskline-Project-Frontend).
 
+## Live
+
+| What | URL |
+|---|---|
+| API | https://deskline-project-backend.vercel.app |
+| Health check | https://deskline-project-backend.vercel.app/health |
+| Swagger | https://deskline-project-backend.vercel.app/api |
+| Web app | https://deskline-project-frontend.vercel.app |
+
+The live database holds the seeded sample data, so the [sample users](#sample-users) below work there too.
+
 ## What you need
 
 - Node.js 20.19 or newer (22 or 24 recommended)
@@ -101,9 +112,51 @@ On the hosting service the variables are set in its dashboard, not in a file. Va
 | `npm run lint` | Check the code with oxlint |
 | `npm run format` | Format the code with Prettier |
 
+## Deploy
+
+The live API runs on Vercel as a serverless function, with the database on Neon. Both have free plans that need no card.
+
+1. **Database.** Create a project on [Neon](https://neon.tech) and copy its connection string.
+
+2. **Production env file.** On your machine, copy the example and fill it in. Put the Neon string in `DATABASE_URL` and use a new `JWT_SECRET`:
+
+   ```bash
+   cp .env.production.example .env.production
+   ```
+
+3. **Tables and sample data.** Run these from your machine. They read `.env.production`, so they change the Neon database, not your local one:
+
+   ```bash
+   npm run db:migrate:prod
+   npm run db:seed:prod
+   ```
+
+   Run `db:migrate:prod` again whenever a new migration is added. Skip the seed if the database holds real data, because it deletes everything first.
+
+4. **Vercel project.** Import this repository on [Vercel](https://vercel.com) and use these settings:
+
+   | Setting | Value |
+   |---|---|
+   | Framework Preset | NestJS (detected) |
+   | Build Command | `npx prisma generate && npm run build` |
+
+   The Prisma client is not in git, so the build must generate it first.
+
+5. **Environment variables.** In the Vercel project settings, add every variable from `.env.production` (`DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN` and the four `GEMINI_*` values), plus this one:
+
+   | Name | Value |
+   |---|---|
+   | `NODE_OPTIONS` | `--experimental-require-module` |
+
+   NestJS 12 is published as ES modules while this project compiles to CommonJS. Node loads ES modules from CommonJS by default, but Vercel's runtime turns that off, and without this variable every request fails with `ERR_REQUIRE_ESM`.
+
+6. **Deploy and check.** Deploy, then open `/health` on the new URL. It should answer `"database": "up"`. Vercel deploys again on every push to `main`. After changing a variable, redeploy so it takes effect.
+
+Swagger UI loads its CSS and scripts from the jsDelivr CDN (see `src/config/swagger.config.ts`), because Vercel does not bundle the static files of `swagger-ui-dist`.
+
 ## API documentation
 
-- **Swagger:** http://localhost:4000/api lists every endpoint. Use **Authorize** with a token from `POST /auth/login`.
+- **Swagger:** http://localhost:4000/api, or [the live one](https://deskline-project-backend.vercel.app/api), lists every endpoint. Use **Authorize** with a token from `POST /auth/login`.
 - **Postman:** import `postman/Deskline.postman_collection.json`. Run "Auth / Login" first, which saves the admin token for the other requests. Each request has tests, so running the whole collection checks the API end to end, including the access checks for each role. The collection changes data (it creates and deletes a ticket and a category, and registers a new user), so run it against seeded data, not real data.
 
 ## Roles
