@@ -8,6 +8,7 @@ import { AuthModule } from './auth/auth.module';
 import { CategoriesModule } from './categories/categories.module';
 import { CommentsModule } from './comments/comments.module';
 import { AssistantModule } from './assistant/assistant.module';
+import { AppController } from './app.controller';
 
 @Module({
   imports: [
@@ -21,5 +22,6 @@ import { AssistantModule } from './assistant/assistant.module';
     CommentsModule,
     AssistantModule,
   ],
+  controllers: [AppController],
 })
 export class AppModule {}
